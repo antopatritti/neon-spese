@@ -1,6 +1,15 @@
-# NEON — Spese sotto controllo
+# NEON — Spese e lezioni
 
-PWA in italiano per tracciare le spese, con account personale e sincronizzazione cloud tramite Supabase.
+PWA in italiano con un hub e due app, con account personale e sincronizzazione cloud tramite Supabase.
+
+## Struttura
+- `/` hub: accesso (login, registrazione, password dimenticata) e scelta dell'app.
+- `/spese/` NEON spese personali.
+- `/lezioni/` registro lezioni (materie e lezioni a cubetti: verde completa, gialla incompleta, rossa mancante).
+- Un solo accesso vale per entrambe: stesso progetto Supabase, stessa sessione. Senza sessione le app rimandano all'hub.
+
+## Aggiungere il registro lezioni (una tantum)
+SQL Editor → New query → incolla `supabase-lezioni.sql` → Run. Crea `lezioni_materie` e `lezioni_lezioni` con RLS. Le impostazioni di Authentication non cambiano.
 
 ## Architettura
 - Frontend statico pubblicabile su GitHub Pages.
@@ -12,7 +21,7 @@ PWA in italiano per tracciare le spese, con account personale e sincronizzazione
 
 ## Configurazione Supabase (versione corretta)
 1. Crea il progetto su https://supabase.com/dashboard.
-2. SQL Editor → New query → incolla `supabase-schema.sql` → Run (si può rieseguire senza danni).
+2. SQL Editor → New query → incolla `supabase-schema.sql` (spese) → Run (si può rieseguire senza danni).
 3. Project Settings → API: copia **Project URL** e **Publishable (anon) key** dentro `config.js` (tra gli apici di `url` e `anonKey`). Mai la `service_role`.
 4. **Authentication → URL Configuration** (passaggio che causa quasi tutti i problemi con le email):
    - **Site URL** = l'indirizzo esatto del sito, es. `https://TUO-USERNAME.github.io/NOME-REPO/` (NON `localhost:3000`, il valore predefinito).

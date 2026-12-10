@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "NEON — Spese sotto controllo",
-  "short_name": "NEON Spese",
-  "description": "Tieni sotto controllo le tue spese, mese per mese.",
+  "name": "NEON — Spese e lezioni",
+  "short_name": "NEON",
+  "description": "Spese personali e registro lezioni.",
   "lang": "it-IT",
   "start_url": "./",
   "scope": "./",
