@@ -177,6 +177,25 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
 
 .progress { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: var(--surface-2); gap: 2px; }
 .progress span { display: block; min-width: 0; transition: flex-grow 0.25s; }
+.pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--muted); border: 2px solid transparent; font-variant-numeric: tabular-nums; }
+.pill.t-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-solid); }
+.pill.t-bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.pill.t-ok { background: var(--ok-bg); color: var(--ok); }
+.pill.big { min-height: 34px; padding: 0 14px; font-size: 14px; }
+.exam-summary { margin-top: 14px; display: flex; flex-direction: column; }
+.pace { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.exams { border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 22px; background: var(--surface); display: flex; flex-direction: column; gap: 12px; }
+.exams h3 { font-size: 16px; }
+.exam-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+.exam-row.past { opacity: 0.55; }
+.exam-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.exam-info b { font-family: var(--font-head); font-weight: 600; overflow-wrap: anywhere; }
+.exam-info span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.exam-row .pill { flex: none; }
+.exam-del { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.exam-del:hover { background: var(--bad-bg); color: var(--bad); }
+.exam-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.exam-form .field { flex: 1 1 140px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
 .chip {
   display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px;
@@ -288,6 +307,7 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
     plus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>',
     minus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10h12"/></svg>',
     back: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg>',
+    close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>',
     trash: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></svg>'
   };
   var STATUS_ICON = ["empty", "half", "check"];
@@ -386,14 +406,74 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
     }
     return rows;
   }
+  var examsOk = true;
+  async function fetchSubjects() {
+    try {
+      var rows = await fetchAllRows(T_SUBJ, "id,name,created_at,exams", ["created_at", "id"]);
+      examsOk = true;
+      return rows;
+    } catch (e) {
+      if (e && (e.code === "42703" || /exams/.test(e.message || ""))) {
+        examsOk = false; // colonna non ancora creata: l'app funziona senza esami
+        return fetchAllRows(T_SUBJ, "id,name,created_at", ["created_at", "id"]);
+      }
+      throw e;
+    }
+  }
+  function normExams(v) {
+    if (!Array.isArray(v)) return [];
+    return v.filter(function (x) { return x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)); })
+      .map(function (x) { return { id: String(x.id || rid()), date: String(x.date), label: String(x.label || "") }; })
+      .sort(function (a, b) { return a.date.localeCompare(b.date); });
+  }
+  function daysUntil(iso) {
+    var p = iso.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]), t = new Date();
+    t = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    return Math.round((d - t) / 864e5);
+  }
+  function whenText(n) {
+    if (n === 0) return "oggi";
+    if (n === 1) return "domani";
+    if (n > 1) return "tra " + n + " giorni";
+    if (n === -1) return "ieri";
+    return (-n) + " giorni fa";
+  }
+  function fmtDate(iso) {
+    var p = iso.split("-");
+    return new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "long", year: "numeric" }).format(new Date(+p[0], +p[1] - 1, +p[2]));
+  }
+  function nextExam(s) {
+    var best = null;
+    s.exams.forEach(function (x) {
+      var n = daysUntil(x.date);
+      if (n >= 0 && (!best || n < best.n)) best = { exam: x, n: n };
+    });
+    return best;
+  }
+  function tone(n) { return n <= 7 ? "t-bad" : n <= 21 ? "t-warn" : ""; }
+  function examPill(s, big) {
+    var nx = nextExam(s);
+    if (!nx) return null;
+    return h("span", { class: "pill " + tone(nx.n) + (big ? " big" : "") },
+      (s.exams.length > 1 ? "Prossimo esame " : "Esame ") + whenText(nx.n));
+  }
+  function paceText(s) {
+    var nx = nextExam(s), total = s.lessons.length, left = total - counts(s)[2];
+    if (!nx || !total) return "";
+    if (!left) return "Hai completato tutte le lezioni.";
+    var l = left + (left === 1 ? " lezione" : " lezioni");
+    if (nx.n === 0) return "Restano " + l + " da completare.";
+    if (nx.n <= 7) return "Restano " + l + " in " + nx.n + (nx.n === 1 ? " giorno." : " giorni.");
+    return "Restano " + l + ": circa " + Math.ceil(left / (nx.n / 7)) + " a settimana.";
+  }
   async function fetchAll() {
     var out = await Promise.all([
-      fetchAllRows(T_SUBJ, "id,name,created_at", ["created_at", "id"]),
+      fetchSubjects(),
       fetchAllRows(T_LESS, "id,subject_id,name,status,position", ["subject_id", "position", "id"])
     ]);
     var next = new Map();
     out[0].forEach(function (m) {
-      next.set(m.id, { id: m.id, name: String(m.name || "Materia"), createdAt: Date.parse(m.created_at) || 0, lessons: [] });
+      next.set(m.id, { id: m.id, name: String(m.name || "Materia"), createdAt: Date.parse(m.created_at) || 0, lessons: [], exams: normExams(m.exams) });
     });
     out[1].forEach(function (l) {
       var s = next.get(l.subject_id);
@@ -454,7 +534,7 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
   }
   function createSubject(name, n) {
     var id = "s" + rid();
-    var s = { id: id, name: name.trim() || "Nuova materia", createdAt: Date.now(), lessons: lessonNames(1, clamp(n, 0, 100), 0) };
+    var s = { id: id, name: name.trim() || "Nuova materia", createdAt: Date.now(), exams: [], lessons: lessonNames(1, clamp(n, 0, 100), 0) };
     state.set(id, s);
     enqueue(async function () {
       ok(await sb.from(T_SUBJ).insert({ user_id: user.id, id: id, name: s.name, created_at: new Date(s.createdAt).toISOString() }));
@@ -473,6 +553,24 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
     s.lessons = s.lessons.concat(fresh);
     enqueue(function () { return insertLessons(id, fresh); });
     render(true);
+  }
+  function saveExams(s) {
+    s.exams = normExams(s.exams);
+    if (!examsOk) { toast("Per usare gli esami esegui supabase-lezioni-esami.sql su Supabase."); return; }
+    var list = s.exams.map(function (x) { return { id: x.id, date: x.date, label: x.label }; });
+    enqueue(async function () { ok(await mine(sb.from(T_SUBJ).update({ exams: list }).eq("id", s.id))); });
+  }
+  function addExam(sid, date, label) {
+    var s = state.get(sid);
+    if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    if (!examsOk) { toast("Per usare gli esami esegui supabase-lezioni-esami.sql su Supabase."); return; }
+    s.exams = s.exams.concat([{ id: rid(), date: date, label: label.trim().slice(0, 60) }]);
+    saveExams(s); render(true);
+  }
+  function removeExam(sid, eid) {
+    var s = state.get(sid); if (!s) return;
+    s.exams = s.exams.filter(function (x) { return x.id !== eid; });
+    saveExams(s); render(true);
   }
   function findLesson(sid, lid) {
     var s = state.get(sid); if (!s) return null;
@@ -607,7 +705,8 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
     return h("a", { class: "subject", href: "#m-" + s.id, "aria-label": s.name + ", " + sub },
       h("div", { class: "subject-top" }, h("h2", { text: s.name }), h("div", { class: "pct", text: pct })),
       h("div", { class: "mini", "aria-hidden": "true" }, mini),
-      h("div", { class: "sub", text: sub })
+      h("div", { class: "sub", text: sub }),
+      examPill(s, false)
     );
   }
 
@@ -667,6 +766,10 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
       h("span", { class: "s-bad", style: "flex-grow:" + c[0] }));
     if (!total) bar.firstChild.style.flexGrow = "0";
 
+    var pill = examPill(s, true);
+    var pace = paceText(s);
+    var summary = (pill || pace) ? h("div", { class: "exam-summary" }, pill, pace ? h("p", { class: "pace", text: pace }) : null) : null;
+
     function chip(key, label, n, dotClass) {
       return h("button", { class: "chip", type: "button", "aria-pressed": String(filter === key),
         onclick: function () { filter = key; render(true); } },
@@ -691,6 +794,25 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
         h("button", { type: "button", "aria-label": "Una in più", onclick: function () { setN(addN + 1); } }, icon("plus"))),
       addBtn);
 
+    var dateIn = h("input", { class: "input", id: "exam-date", "data-keep": "1", type: "date", required: true, "aria-label": "Data dell'esame" });
+    var labelIn = h("input", { class: "input", id: "exam-label", "data-keep": "1", type: "text", maxlength: "60", placeholder: "Nota (es. scritto, orale)", autocomplete: "off", "aria-label": "Nota sull'esame" });
+    var examForm = h("form", { class: "exam-form", onsubmit: function (e) { e.preventDefault(); if (dateIn.value) addExam(id, dateIn.value, labelIn.value); } },
+      h("div", { class: "field" }, h("label", { for: "exam-date", text: "Data" }), dateIn),
+      h("div", { class: "field" }, h("label", { for: "exam-label", text: "Nota (facoltativa)" }), labelIn),
+      h("button", { class: "btn primary small", type: "submit", text: "Aggiungi esame" }));
+    var examRows = s.exams.map(function (x) {
+      var n = daysUntil(x.date), past = n < 0;
+      return h("div", { class: "exam-row" + (past ? " past" : "") },
+        h("div", { class: "exam-info" }, h("b", { text: fmtDate(x.date) }), x.label ? h("span", { text: x.label }) : null),
+        h("span", { class: "pill " + (past ? "" : tone(n)), text: whenText(n) }),
+        h("button", { class: "exam-del", type: "button", "aria-label": "Elimina esame del " + fmtDate(x.date), onclick: function () { removeExam(id, x.id); } }, icon("close")));
+    });
+    var examsPanel = h("div", { class: "exams" },
+      h("h3", { text: "Esami" }),
+      examsOk ? null : h("div", { class: "banner", text: "Per salvare gli esami esegui supabase-lezioni-esami.sql nell'SQL Editor di Supabase, poi ricarica." }),
+      examRows.length ? h("div", null, examRows) : h("p", { class: "muted", style: "margin:0;font-size:14px", text: "Nessuna data. Puoi aggiungerne più di una." }),
+      examForm);
+
     var shown = s.lessons.filter(function (l) { return filter === "all" || String(l.s) === filter; });
     var body;
     if (!total) {
@@ -706,7 +828,7 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
       h("div", { class: "title-row" },
         h("div", { class: "title-wrap" }, title, icon("pencil")),
         del),
-      bar, chips,
+      bar, summary, chips, examsPanel,
       h("div", { class: "add" }, h("p", { text: "Aggiungi lezioni" }), addForm),
       body,
       h("p", { class: "note", text: "Tocca un cubetto per cambiare stato: mancante, incompleta, completa. La matita apre rinomina ed elimina." })

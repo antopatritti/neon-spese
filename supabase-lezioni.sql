@@ -46,3 +46,7 @@ do $$ begin
 exception when duplicate_object then null;
 when undefined_object then null;
 end $$;
+
+-- Date degli esami (aggiunta successiva, vedi anche supabase-lezioni-esami.sql).
+alter table public.lezioni_materie
+  add column if not exists exams jsonb not null default '[]'::jsonb;
