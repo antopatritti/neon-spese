@@ -1,6 +1,6 @@
 // Cambia il numero ad ogni pubblicazione per forzare l'aggiornamento della cache.
 const CACHE = 'neon-spese-cache-v5';
-const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './spese/', './spese/index.html', './lezioni/', './lezioni/index.html'];
+const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './spese.html', './lezioni.html'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
   self.skipWaiting();

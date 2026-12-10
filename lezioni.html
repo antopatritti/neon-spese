@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1152">
+<meta name="description" content="Segna le lezioni universitarie: completa, incompleta o mancante.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NEON">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Registro Lezioni</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+/* Layout: una colonna centrata. Home = griglia di blocchi materia con anteprima a cubetti;
+   materia = barra di avanzamento, filtri e griglia di cubetti 4:3 come i riquadri dello schizzo. */
+:root {
+  --bg: #f3f5fb;
+  --surface: #ffffff;
+  --surface-2: #e8ecf8;
+  --line: #c9d0e6;
+  --fg: #10143a;
+  --muted: #566088;
+  --accent: #2b36d9;
+  --on-accent: #ffffff;
+  --ok: #14804a;
+  --ok-bg: #d9f2e4;
+  --warn: #9a6d00;
+  --warn-solid: #e3a900;
+  --warn-bg: #fbefc4;
+  --bad: #c43150;
+  --bad-bg: #fbe0e6;
+  --overlay: rgba(16, 20, 58, 0.45);
+  --font-head: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1152;
+    --surface: #161a6a;
+    --surface-2: #1f2480;
+    --line: rgba(255, 255, 255, 0.3);
+    --fg: #f2f4ff;
+    --muted: #aab0e6;
+    --accent: #9aa8ff;
+    --on-accent: #0f1152;
+    --ok: #4fe0a0;
+    --ok-bg: rgba(79, 224, 160, 0.16);
+    --warn: #ffd23f;
+    --warn-solid: #ffd23f;
+    --warn-bg: rgba(255, 210, 63, 0.16);
+    --bad: #ff7a92;
+    --bad-bg: rgba(255, 122, 146, 0.16);
+    --overlay: rgba(4, 5, 30, 0.6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1152;
+  --surface: #161a6a;
+  --surface-2: #1f2480;
+  --line: rgba(255, 255, 255, 0.3);
+  --fg: #f2f4ff;
+  --muted: #aab0e6;
+  --accent: #9aa8ff;
+  --on-accent: #0f1152;
+  --ok: #4fe0a0;
+  --ok-bg: rgba(79, 224, 160, 0.16);
+  --warn: #ffd23f;
+  --warn-solid: #ffd23f;
+  --warn-bg: rgba(255, 210, 63, 0.16);
+  --bad: #ff7a92;
+  --bad-bg: rgba(255, 122, 146, 0.16);
+  --overlay: rgba(4, 5, 30, 0.6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+  min-height: 100%;
+}
+.wrap { max-width: 1040px; margin: 0 auto; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-head); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a { color: inherit; }
+
+.eyebrow { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.muted { color: var(--muted); }
+.icon { width: 18px; height: 18px; flex: none; display: inline-block; vertical-align: middle; }
+.icon svg { width: 100%; height: 100%; display: block; }
+
+/* Pulsanti */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 0 16px; border-radius: 10px;
+  border: 2px solid var(--line); background: transparent; font-weight: 600;
+}
+.btn:hover { border-color: var(--fg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn.danger.armed { background: var(--bad); color: #fff; }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.btn.ghost { border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--fg); border-color: var(--line); }
+
+/* Intestazione home */
+.head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
+.head h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.05; }
+.head .meta { color: var(--muted); }
+
+/* Griglia materie */
+.subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 16px; }
+.subject {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  padding: 18px; border-radius: 16px; background: var(--surface);
+  border: 2px solid var(--line); text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.subject:hover { border-color: var(--accent); transform: translateY(-2px); }
+.subject-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.subject h2 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.pct { font-family: var(--font-head); font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+.subject .sub { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mini { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 18px; }
+.mini i { width: 16px; height: 16px; border-radius: 4px; display: block; }
+.mini .more { font-size: 12px; color: var(--muted); margin-left: 4px; font-style: normal; width: auto; height: auto; }
+.s-ok { background: var(--ok); }
+.s-warn { background: var(--warn-solid); }
+.s-bad { background: var(--bad); }
+.mini i.s-bad { background: transparent; border: 2px solid var(--bad); }
+
+.newblock {
+  display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0;
+  min-height: 150px; padding: 18px; border-radius: 16px;
+  border: 2px dashed var(--line); background: transparent; text-align: left;
+}
+button.newblock { align-items: center; color: var(--muted); font-weight: 600; justify-content: center; flex-direction: row; gap: 10px; }
+button.newblock:hover { border-color: var(--accent); color: var(--fg); }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.input {
+  min-height: 42px; width: 100%; padding: 0 12px; border-radius: 10px;
+  border: 2px solid var(--line); background: var(--bg); min-width: 0;
+}
+.input:focus { border-color: var(--accent); outline: none; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.row > .field { flex: 1 1 120px; }
+
+/* Pagina materia */
+.back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; margin-bottom: 18px; }
+.back:hover { color: var(--fg); }
+.title-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 22px; }
+.title-wrap { position: relative; flex: 1 1 280px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.title-input {
+  width: 100%; min-width: 0; background: transparent; border: 0; border-bottom: 2px dashed transparent;
+  font-family: var(--font-head); font-weight: 700; font-size: clamp(28px, 6vw, 40px); line-height: 1.15;
+  padding: 2px 0; color: var(--fg); letter-spacing: -0.01em;
+}
+.title-input:hover { border-bottom-color: var(--line); }
+.title-input:focus { outline: none; border-bottom-color: var(--accent); border-bottom-style: solid; }
+.title-wrap .icon { color: var(--muted); }
+
+.progress { display: flex; height: 12px; border-radius: 8px; overflow: hidden; background: var(--surface-2); gap: 2px; }
+.progress span { display: block; min-width: 0; transition: flex-grow 0.25s; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px;
+  border-radius: 999px; border: 2px solid var(--line); background: transparent; font-weight: 600; font-size: 14px;
+}
+.chip b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+.add {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border: 2px dashed var(--line); border-radius: 14px; margin-bottom: 22px;
+}
+.add p { margin: 0; font-weight: 600; }
+.add form { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.stepper { display: inline-flex; align-items: center; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.stepper button { width: 40px; min-height: 38px; border: 0; background: transparent; display: grid; place-items: center; }
+.stepper button:hover { background: var(--surface-2); }
+.stepper input {
+  width: 56px; min-height: 38px; text-align: center; border: 0; background: transparent;
+  font-variant-numeric: tabular-nums; font-weight: 600; -moz-appearance: textfield; appearance: textfield;
+}
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input:focus { outline: none; }
+
+/* Cubetti lezione */
+.cubes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 12px; }
+.cube { position: relative; min-width: 0; }
+.cube-main {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 8px;
+  width: 100%; aspect-ratio: 4 / 3; padding: 12px; text-align: left;
+  border-radius: 12px; border: 2px solid var(--line); background: var(--surface);
+  transition: transform 0.12s, background 0.15s, border-color 0.15s;
+}
+.cube-main:active { transform: scale(0.97); }
+.cube-name { font-family: var(--font-head); font-weight: 600; font-size: 16px; line-height: 1.2; padding-right: 30px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cube-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.cube.st-0 .cube-main { border-color: var(--bad); background: var(--bad-bg); }
+.cube.st-0 .cube-state { color: var(--bad); }
+.cube.st-1 .cube-main { border-color: var(--warn-solid); background: var(--warn-bg); }
+.cube.st-1 .cube-state { color: var(--warn); }
+.cube.st-2 .cube-main { border-color: var(--ok); background: var(--ok-bg); }
+.cube.st-2 .cube-state { color: var(--ok); }
+.cube-edit {
+  position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 8px;
+  border: 0; background: transparent; color: var(--muted); display: grid; place-items: center;
+}
+.cube-edit:hover { background: var(--surface-2); color: var(--fg); }
+
+.empty { padding: 36px 16px; text-align: center; color: var(--muted); border: 2px dashed var(--line); border-radius: 16px; }
+.empty h3 { color: var(--fg); font-size: 20px; margin-bottom: 6px; }
+.note { margin-top: 28px; font-size: 13px; color: var(--muted); }
+.banner { margin-bottom: 18px; padding: 10px 14px; border-radius: 10px; background: var(--warn-bg); border: 2px solid var(--warn-solid); font-size: 14px; }
+
+/* Finestra di modifica */
+.overlay {
+  position: fixed; inset: 0; z-index: 50; background: var(--overlay);
+  display: grid; place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.panel { width: min(100%, 400px); background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.panel h3 { font-size: 20px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seg button {
+  min-height: 44px; border-radius: 10px; border: 2px solid var(--line); background: transparent;
+  font-weight: 600; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px;
+}
+.seg button[aria-checked="true"].k0 { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.seg button[aria-checked="true"].k1 { border-color: var(--warn-solid); background: var(--warn-bg); color: var(--warn); }
+.seg button[aria-checked="true"].k2 { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+.panel-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60; max-width: calc(100% - 32px);
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 500; font-size: 14px;
+}
+.skeleton { height: 150px; border-radius: 16px; background: var(--surface-2); opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Barra superiore: ritorno all'hub e account */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; min-width: 0; }
+.apps { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 10px; border: 2px solid var(--line); text-decoration: none; font-weight: 600; font-size: 14px; flex: none; }
+.apps:hover { border-color: var(--fg); }
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.who span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.who .btn { flex: none; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+
+  var LS_KEY = "registro-lezioni-v1";
+  var MAX_LESSONS = 300;
+  var STATUS = [
+    { key: "bad", label: "Mancante" },
+    { key: "warn", label: "Incompleta" },
+    { key: "ok", label: "Completa" }
+  ];
+
+  var ICONS = {
+    check: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M6.8 10.3l2.2 2.2 4.2-4.6"/></svg>',
+    half: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"/></svg>',
+    empty: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.5" stroke-dasharray="3 3"/></svg>',
+    pencil: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4.5l3 3L7 16H4v-3z"/></svg>',
+    plus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>',
+    minus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10h12"/></svg>',
+    back: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg>',
+    trash: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></svg>'
+  };
+  var STATUS_ICON = ["empty", "half", "check"];
+
+  /* ---------- stato ---------- */
+  var cfg = window.NEON_SUPABASE_CONFIG || {};
+  var sb = null;                 // client Supabase
+  var user = null;
+  var state = new Map();         // id -> {id, name, createdAt, lessons:[{id,name,s,pos}]}
+  var loaded = false;
+  var loadError = "";
+  var slow = false;
+  var dirty = false;
+  var slowTimer = null;
+
+  var creating = false;
+  var newName = "";
+  var newCount = 10;
+  var addN = 5;
+  var filter = "all";
+  var modal = null;
+
+  var root = document.getElementById("app");
+
+  /* ---------- utilità ---------- */
+  function rid() { return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
+
+  function h(tag, props) {
+    var e = document.createElement(tag);
+    if (props) {
+      Object.keys(props).forEach(function (k) {
+        var v = props[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === "class") e.className = v;
+        else if (k === "text") e.textContent = v;
+        else if (k === "value") e.value = v;
+        else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+        else e.setAttribute(k, v === true ? "" : v);
+      });
+    }
+    for (var i = 2; i < arguments.length; i++) append(e, arguments[i]);
+    return e;
+  }
+  function append(e, c) {
+    if (c === null || c === undefined || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(e, x); }); return; }
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  function icon(name) {
+    var s = h("span", { class: "icon", "aria-hidden": "true" });
+    s.innerHTML = ICONS[name]; // stringhe statiche, nessun dato dell'utente
+    return s;
+  }
+
+  function toast(msg) {
+    var old = document.querySelector(".toast");
+    if (old) old.remove();
+    var t = h("div", { class: "toast", role: "status", text: msg });
+    document.body.append(t);
+    setTimeout(function () { t.remove(); }, 3500);
+  }
+
+  /* ---------- dati (Supabase) ---------- */
+  var T_SUBJ = "lezioni_materie";
+  var T_LESS = "lezioni_lezioni";
+  var queue = Promise.resolve();
+  var queued = 0;
+  var needsRefetch = false;
+  var refetchTimer = null;
+
+  function sorted() {
+    return Array.from(state.values()).sort(function (a, b) {
+      return a.createdAt - b.createdAt || a.id.localeCompare(b.id);
+    });
+  }
+  function counts(s) {
+    var c = [0, 0, 0];
+    s.lessons.forEach(function (l) { c[l.s]++; });
+    return c;
+  }
+  function ok(res) {
+    if (res && res.error) throw res.error;
+    return res;
+  }
+  async function fetchAllRows(table, cols, orders) {
+    var rows = [], from = 0, size = 1000;
+    for (;;) {
+      var q = sb.from(table).select(cols);
+      orders.forEach(function (o) { q = q.order(o); });
+      var res = ok(await q.range(from, from + size - 1));
+      rows = rows.concat(res.data || []);
+      if (!res.data || res.data.length < size) break;
+      from += size;
+    }
+    return rows;
+  }
+  async function fetchAll() {
+    var out = await Promise.all([
+      fetchAllRows(T_SUBJ, "id,name,created_at", ["created_at", "id"]),
+      fetchAllRows(T_LESS, "id,subject_id,name,status,position", ["subject_id", "position", "id"])
+    ]);
+    var next = new Map();
+    out[0].forEach(function (m) {
+      next.set(m.id, { id: m.id, name: String(m.name || "Materia"), createdAt: Date.parse(m.created_at) || 0, lessons: [] });
+    });
+    out[1].forEach(function (l) {
+      var s = next.get(l.subject_id);
+      if (!s) return;
+      s.lessons.push({ id: l.id, name: String(l.name || ""), s: (l.status === 1 || l.status === 2) ? l.status : 0, pos: Number(l.position) || 0 });
+    });
+    return next;
+  }
+  function signature(m) {
+    return JSON.stringify(Array.from(m.values()).sort(function (a, b) { return a.id.localeCompare(b.id); }));
+  }
+  async function refetch() {
+    try {
+      var next = await fetchAll();
+      if (queued) { needsRefetch = true; return; }
+      if (signature(next) !== signature(state)) { state = next; render(false); }
+    } catch (e) { console.error(e); }
+  }
+  function scheduleRefetch(ms) {
+    clearTimeout(refetchTimer);
+    refetchTimer = setTimeout(refetch, ms);
+  }
+  function onRemote() {
+    if (queued) { needsRefetch = true; return; }
+    scheduleRefetch(500);
+  }
+
+  // Le scritture vanno in coda una alla volta; se una fallisce si ricarica lo stato dal cloud.
+  function enqueue(fn) {
+    queued++;
+    queue = queue.then(fn).catch(function (e) {
+      console.error(e);
+      needsRefetch = true;
+      toast(e && e.code === "42P01"
+        ? "Tabelle mancanti: esegui supabase-lezioni.sql su Supabase."
+        : "Non sono riuscito a salvare. Ricarico i dati.");
+    }).then(function () {
+      queued--;
+      if (!queued && needsRefetch) { needsRefetch = false; scheduleRefetch(0); }
+    });
+  }
+  function mine(q) { return q.eq("user_id", user.id); }
+  function lessonRow(sid, l) {
+    return { user_id: user.id, id: l.id, subject_id: sid, name: l.name, status: l.s, position: l.pos };
+  }
+  async function insertLessons(sid, lessons) {
+    for (var i = 0; i < lessons.length; i += 500) {
+      var chunk = lessons.slice(i, i + 500).map(function (l) { return lessonRow(sid, l); });
+      ok(await sb.from(T_LESS).insert(chunk));
+    }
+  }
+
+  /* ---------- azioni ---------- */
+  function lessonNames(startNumber, n, startPos) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push({ id: rid(), name: "Lez " + (startNumber + i), s: 0, pos: startPos + i });
+    return out;
+  }
+  function createSubject(name, n) {
+    var id = "s" + rid();
+    var s = { id: id, name: name.trim() || "Nuova materia", createdAt: Date.now(), lessons: lessonNames(1, clamp(n, 0, 100), 0) };
+    state.set(id, s);
+    enqueue(async function () {
+      ok(await sb.from(T_SUBJ).insert({ user_id: user.id, id: id, name: s.name, created_at: new Date(s.createdAt).toISOString() }));
+      await insertLessons(id, s.lessons);
+    });
+    creating = false; newName = "";
+    location.hash = "#m-" + id;
+    render(true);
+  }
+  function addLessons(id, n) {
+    var s = state.get(id); if (!s) return;
+    n = clamp(n, 1, MAX_LESSONS - s.lessons.length);
+    if (n < 1) { toast("Hai raggiunto il massimo di " + MAX_LESSONS + " lezioni."); return; }
+    var lastPos = s.lessons.reduce(function (m, l) { return Math.max(m, l.pos); }, -1);
+    var fresh = lessonNames(s.lessons.length + 1, n, lastPos + 1);
+    s.lessons = s.lessons.concat(fresh);
+    enqueue(function () { return insertLessons(id, fresh); });
+    render(true);
+  }
+  function findLesson(sid, lid) {
+    var s = state.get(sid); if (!s) return null;
+    return s.lessons.find(function (x) { return x.id === lid; }) || null;
+  }
+  function setStatus(sid, lid, v) {
+    var l = findLesson(sid, lid);
+    if (!l || l.s === v) return;
+    l.s = v;
+    enqueue(async function () { ok(await mine(sb.from(T_LESS).update({ status: v }).eq("id", lid))); });
+    render(true);
+  }
+  function cycle(sid, lid) {
+    var l = findLesson(sid, lid);
+    if (l) setStatus(sid, lid, (l.s + 1) % 3);
+  }
+  function renameLesson(sid, lid, name) {
+    var l = findLesson(sid, lid);
+    name = name.trim();
+    if (!l || !name || name === l.name) return;
+    l.name = name;
+    enqueue(async function () { ok(await mine(sb.from(T_LESS).update({ name: name }).eq("id", lid))); });
+    render(true);
+  }
+  function deleteLesson(sid, lid) {
+    var s = state.get(sid); if (!s) return;
+    s.lessons = s.lessons.filter(function (x) { return x.id !== lid; });
+    enqueue(async function () { ok(await mine(sb.from(T_LESS).delete().eq("id", lid))); });
+    render(true);
+  }
+  function renameSubject(sid, name) {
+    var s = state.get(sid); if (!s) return;
+    name = name.trim();
+    if (!name || name === s.name) return;
+    s.name = name;
+    enqueue(async function () { ok(await mine(sb.from(T_SUBJ).update({ name: name }).eq("id", sid))); });
+    render(true);
+  }
+  function deleteSubject(sid) {
+    state.delete(sid);
+    enqueue(async function () { ok(await mine(sb.from(T_SUBJ).delete().eq("id", sid))); });
+    location.hash = "";
+    render(true);
+  }
+
+  /* ---------- viste ---------- */
+  function currentId() {
+    var m = /^#m-([A-Za-z0-9]+)$/.exec(location.hash);
+    return m ? m[1] : null;
+  }
+  function isTyping() {
+    var a = document.activeElement;
+    return !!(a && a.matches && a.matches("input[data-keep]"));
+  }
+
+  function render(force) {
+    if (!force && isTyping()) { dirty = true; return; }
+    dirty = false;
+    root.textContent = "";
+    var id = currentId();
+    var view;
+    if (loadError) view = viewError();
+    else if (!loaded) view = viewLoading();
+    else if (id) view = viewSubject(id);
+    else view = viewHome();
+    root.append(topbar(), view);
+    if (creating && !id) {
+      var f = root.querySelector("#new-name");
+      if (f && force) f.focus();
+    }
+  }
+
+  function topbar() {
+    return h("div", { class: "topbar" },
+      h("a", { class: "apps", href: "./" }, icon("back"), "App"),
+      h("div", { class: "who" },
+        h("span", { text: user && user.email ? user.email : "" }),
+        h("button", { class: "btn small ghost", type: "button", text: "Esci", onclick: signOut })));
+  }
+  function viewError() {
+    return h("div", null,
+      h("div", { class: "head" }, h("div", { class: "eyebrow", text: "Registro lezioni" }), h("h1", { text: "Materie" })),
+      h("div", { class: "banner", text: loadError }),
+      h("button", { class: "btn primary", type: "button", text: "Riprova", onclick: function () { location.reload(); } }));
+  }
+
+  function viewLoading() {
+    return h("div", null,
+      h("div", { class: "head" }, h("div", { class: "eyebrow", text: "Registro lezioni" }), h("h1", { text: "Materie" })),
+      slow ? h("div", { class: "banner", text: "Sto impiegando più del previsto a raggiungere i tuoi dati. Riprovo in automatico." }) : null,
+      h("div", { class: "subjects" }, h("div", { class: "skeleton" }), h("div", { class: "skeleton" }), h("div", { class: "skeleton" }))
+    );
+  }
+
+  function summaryOf(list) {
+    var lessons = 0, done = 0;
+    list.forEach(function (s) { lessons += s.lessons.length; done += counts(s)[2]; });
+    return { lessons: lessons, done: done };
+  }
+
+  function viewHome() {
+    var list = sorted();
+    var sum = summaryOf(list);
+    var meta = list.length
+      ? list.length + (list.length === 1 ? " materia" : " materie") + " · " + sum.done + " lezioni complete su " + sum.lessons
+      : "Crea la tua prima materia per iniziare a segnare le lezioni.";
+
+    var cards = list.map(card);
+    cards.push(creating ? newForm() : h("button", { class: "newblock", type: "button", onclick: function () { creating = true; render(true); } }, icon("plus"), "Nuova materia"));
+
+    return h("div", null,
+      slow && !loaded ? h("div", { class: "banner", text: "Non riesco ancora a raggiungere i dati salvati. Puoi comunque lavorare, riprovo in automatico." }) : null,
+      h("div", { class: "head" },
+        h("div", { class: "eyebrow", text: "Registro lezioni" }),
+        h("h1", { text: "Materie" }),
+        h("div", { class: "meta", text: meta })
+      ),
+      h("div", { class: "subjects" }, cards)
+    );
+  }
+
+  function card(s) {
+    var c = counts(s), total = s.lessons.length;
+    var pct = total ? Math.round(c[2] / total * 100) + "%" : "–";
+    var shown = s.lessons.slice(0, 36);
+    var mini = shown.map(function (l) { return h("i", { class: "s-" + STATUS[l.s].key }); });
+    if (total > shown.length) mini.push(h("i", { class: "more", text: "+" + (total - shown.length) }));
+    if (!total) mini.push(h("i", { class: "more", text: "Nessuna lezione" }));
+    var sub = total
+      ? total + (total === 1 ? " lezione" : " lezioni") + " · " + c[2] + " complete" + (c[1] ? " · " + c[1] + " incomplete" : "")
+      : "Aggiungi le lezioni";
+    return h("a", { class: "subject", href: "#m-" + s.id, "aria-label": s.name + ", " + sub },
+      h("div", { class: "subject-top" }, h("h2", { text: s.name }), h("div", { class: "pct", text: pct })),
+      h("div", { class: "mini", "aria-hidden": "true" }, mini),
+      h("div", { class: "sub", text: sub })
+    );
+  }
+
+  function newForm() {
+    return h("form", {
+      class: "newblock",
+      onsubmit: function (e) {
+        e.preventDefault();
+        var name = root.querySelector("#new-name").value;
+        var n = parseInt(root.querySelector("#new-count").value, 10);
+        createSubject(name, isNaN(n) ? 0 : n);
+      }
+    },
+      h("div", { class: "field" },
+        h("label", { for: "new-name", text: "Nome della materia" }),
+        h("input", { class: "input", id: "new-name", "data-keep": "1", type: "text", maxlength: "80", placeholder: "Es. Analisi matematica", autocomplete: "off", value: newName, required: true,
+          oninput: function (e) { newName = e.target.value; } })
+      ),
+      h("div", { class: "field" },
+        h("label", { for: "new-count", text: "Lezioni iniziali" }),
+        h("input", { class: "input", id: "new-count", "data-keep": "1", type: "number", min: "0", max: "100", inputmode: "numeric", value: newCount,
+          oninput: function (e) { var n = parseInt(e.target.value, 10); if (!isNaN(n)) newCount = n; } })
+      ),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary small", type: "submit", text: "Crea materia" }),
+        h("button", { class: "btn ghost small", type: "button", text: "Annulla", onclick: function () { creating = false; newName = ""; render(true); } })
+      )
+    );
+  }
+
+  function viewSubject(id) {
+    var s = state.get(id);
+    var back = h("a", { class: "back", href: "#" }, icon("back"), "Materie");
+    if (!s) {
+      return h("div", null, back,
+        h("div", { class: "empty" }, h("h3", { text: "Materia non trovata" }), h("p", { text: "Potrebbe essere stata eliminata." })));
+    }
+    var c = counts(s), total = s.lessons.length;
+
+    var title = h("input", {
+      class: "title-input", id: "subject-name", "data-keep": "1", type: "text", maxlength: "80", value: s.name,
+      "aria-label": "Nome della materia (modificabile)", autocomplete: "off",
+      onchange: function (e) { renameSubject(id, e.target.value); if (!e.target.value.trim()) e.target.value = s.name; },
+      onkeydown: function (e) { if (e.key === "Enter") e.target.blur(); }
+    });
+
+    var armed = false;
+    var del = h("button", { class: "btn danger small", type: "button", text: "Elimina materia",
+      onclick: function () {
+        if (!armed) { armed = true; del.textContent = "Conferma eliminazione"; del.classList.add("armed"); setTimeout(function () { armed = false; del.textContent = "Elimina materia"; del.classList.remove("armed"); }, 4000); }
+        else deleteSubject(id);
+      } });
+
+    var bar = h("div", { class: "progress", role: "img", "aria-label": c[2] + " complete, " + c[1] + " incomplete, " + c[0] + " mancanti" },
+      h("span", { class: "s-ok", style: "flex-grow:" + c[2] }),
+      h("span", { class: "s-warn", style: "flex-grow:" + c[1] }),
+      h("span", { class: "s-bad", style: "flex-grow:" + c[0] }));
+    if (!total) bar.firstChild.style.flexGrow = "0";
+
+    function chip(key, label, n, dotClass) {
+      return h("button", { class: "chip", type: "button", "aria-pressed": String(filter === key),
+        onclick: function () { filter = key; render(true); } },
+        dotClass ? h("span", { class: "dot " + dotClass }) : null, label, h("b", { text: n }));
+    }
+    var chips = h("div", { class: "chips" },
+      chip("all", "Tutte", total, null),
+      chip("2", "Complete", c[2], "s-ok"),
+      chip("1", "Incomplete", c[1], "s-warn"),
+      chip("0", "Mancanti", c[0], "s-bad"));
+
+    var addInput = h("input", { id: "add-n", "data-keep": "1", type: "number", min: "1", max: "100", inputmode: "numeric", value: addN, "aria-label": "Numero di lezioni da aggiungere" });
+    var addBtn = h("button", { class: "btn primary small", type: "submit" });
+    function paintAdd() { addBtn.textContent = "Aggiungi " + addN + (addN === 1 ? " lezione" : " lezioni"); }
+    paintAdd();
+    function setN(v) { addN = clamp(v, 1, 100); addInput.value = addN; paintAdd(); }
+    addInput.addEventListener("input", function () { var n = parseInt(addInput.value, 10); if (!isNaN(n)) { addN = clamp(n, 1, 100); paintAdd(); } });
+    var addForm = h("form", { onsubmit: function (e) { e.preventDefault(); addLessons(id, addN); } },
+      h("div", { class: "stepper" },
+        h("button", { type: "button", "aria-label": "Una in meno", onclick: function () { setN(addN - 1); } }, icon("minus")),
+        addInput,
+        h("button", { type: "button", "aria-label": "Una in più", onclick: function () { setN(addN + 1); } }, icon("plus"))),
+      addBtn);
+
+    var shown = s.lessons.filter(function (l) { return filter === "all" || String(l.s) === filter; });
+    var body;
+    if (!total) {
+      body = h("div", { class: "empty" }, h("h3", { text: "Nessuna lezione" }), h("p", { text: "Scegli quante lezioni aggiungere qui sopra. Partiranno tutte come mancanti." }));
+    } else if (!shown.length) {
+      body = h("div", { class: "empty" }, h("p", { text: "Nessuna lezione in questo stato." }));
+    } else {
+      body = h("div", { class: "cubes" }, shown.map(function (l) { return cube(id, l); }));
+    }
+
+    return h("div", null,
+      back,
+      h("div", { class: "title-row" },
+        h("div", { class: "title-wrap" }, title, icon("pencil")),
+        del),
+      bar, chips,
+      h("div", { class: "add" }, h("p", { text: "Aggiungi lezioni" }), addForm),
+      body,
+      h("p", { class: "note", text: "Tocca un cubetto per cambiare stato: mancante, incompleta, completa. La matita apre rinomina ed elimina." })
+    );
+  }
+
+  function cube(sid, l) {
+    var st = STATUS[l.s];
+    return h("div", { class: "cube st-" + l.s },
+      h("button", { class: "cube-main", type: "button", "aria-label": l.name + ": " + st.label + ". Tocca per cambiare stato.", onclick: function () { cycle(sid, l.id); } },
+        h("span", { class: "cube-name", text: l.name }),
+        h("span", { class: "cube-state" }, icon(STATUS_ICON[l.s]), st.label)),
+      h("button", { class: "cube-edit", type: "button", "aria-label": "Modifica " + l.name, onclick: function () { openModal(sid, l.id); } }, icon("pencil")));
+  }
+
+  /* ---------- finestra di modifica lezione ---------- */
+  function openModal(sid, lid) {
+    closeModal();
+    var s = state.get(sid); if (!s) return;
+    var l = s.lessons.find(function (x) { return x.id === lid; }); if (!l) return;
+
+    var input = h("input", { class: "input", id: "lesson-name", type: "text", maxlength: "60", value: l.name, autocomplete: "off",
+      onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); closeModal(); } } });
+
+    var seg = h("div", { class: "seg", role: "radiogroup", "aria-label": "Stato della lezione" });
+    function paintSeg() {
+      seg.textContent = "";
+      var cur = (state.get(sid) && state.get(sid).lessons.find(function (x) { return x.id === lid; }) || {}).s;
+      STATUS.forEach(function (st, i) {
+        seg.append(h("button", { type: "button", class: "k" + i, role: "radio", "aria-checked": String(cur === i),
+          onclick: function () { setStatus(sid, lid, i); paintSeg(); } }, icon(STATUS_ICON[i]), st.label));
+      });
+    }
+    paintSeg();
+
+    var armed = false;
+    var del = h("button", { class: "btn danger small", type: "button", text: "Elimina lezione",
+      onclick: function () {
+        if (!armed) { armed = true; del.textContent = "Conferma"; del.classList.add("armed"); }
+        else { var m = modal; modal = null; m.el.remove(); deleteLesson(sid, lid); }
+      } });
+
+    var panel = h("div", { class: "panel", role: "dialog", "aria-modal": "true", "aria-label": "Modifica lezione" },
+      h("h3", { text: "Modifica lezione" }),
+      h("div", { class: "field" }, h("label", { for: "lesson-name", text: "Nome" }), input),
+      h("div", { class: "field" }, h("label", { text: "Stato" }), seg),
+      h("div", { class: "panel-foot" }, del, h("button", { class: "btn primary small", type: "button", text: "Fatto", onclick: closeModal })));
+
+    var el = h("div", { class: "overlay", onmousedown: function (e) { if (e.target === el) closeModal(); } }, panel);
+    document.body.append(el);
+    modal = { el: el, sid: sid, lid: lid, input: input };
+    input.focus(); input.select();
+  }
+  function closeModal() {
+    if (!modal) return;
+    var m = modal; modal = null;
+    var name = m.input.value;
+    m.el.remove();
+    renameLesson(m.sid, m.lid, name);
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && modal) closeModal(); });
+
+  /* ---------- avvio ---------- */
+  function goHub() { location.replace("./"); }
+  async function signOut() {
+    try { await sb.auth.signOut(); } catch (e) { /* si esce comunque */ }
+    goHub();
+  }
+  window.addEventListener("hashchange", function () {
+    filter = "all"; creating = false;
+    window.scrollTo(0, 0);
+    render(true);
+  });
+  document.addEventListener("focusout", function () {
+    setTimeout(function () { if (dirty && !isTyping()) render(true); }, 0);
+  });
+
+  async function init() {
+    render(true);
+    if (!cfg.url || !cfg.anonKey || !window.supabase || !window.supabase.createClient) {
+      loadError = "Non riesco a collegarmi a Supabase. Controlla config.js e la connessione.";
+      render(true); return;
+    }
+    sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+    sb.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_OUT") setTimeout(goHub, 0); });
+    slowTimer = setTimeout(function () { if (!loaded) { slow = true; render(false); } }, 10000);
+    try {
+      var r = await sb.auth.getSession();
+      if (!r.data || !r.data.session) { goHub(); return; }
+      user = r.data.session.user;
+      state = await fetchAll();
+      loaded = true;
+    } catch (e) {
+      console.error(e);
+      loadError = (e && e.code === "42P01")
+        ? "Le tabelle del registro non esistono ancora. Esegui supabase-lezioni.sql nell'SQL Editor di Supabase, poi ricarica."
+        : "Non riesco a leggere i dati: " + ((e && e.message) || "errore sconosciuto") + ".";
+    }
+    clearTimeout(slowTimer);
+    render(true);
+    if (!loaded) return;
+    var f = "user_id=eq." + user.id;
+    sb.channel("lezioni-sync")
+      .on("postgres_changes", { event: "*", schema: "public", table: T_SUBJ, filter: f }, onRemote)
+      .on("postgres_changes", { event: "*", schema: "public", table: T_LESS, filter: f }, onRemote)
+      .subscribe();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && !queued) scheduleRefetch(200); });
+  }
+  init();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {}); });
+</script>
+</body>
+</html>

@@ -4,8 +4,8 @@ PWA in italiano con un hub e due app, con account personale e sincronizzazione c
 
 ## Struttura
 - `/` hub: accesso (login, registrazione, password dimenticata) e scelta dell'app.
-- `/spese/` NEON spese personali.
-- `/lezioni/` registro lezioni (materie e lezioni a cubetti: verde completa, gialla incompleta, rossa mancante).
+- `spese.html` NEON spese personali.
+- `lezioni.html` registro lezioni (materie e lezioni a cubetti: verde completa, gialla incompleta, rossa mancante).
 - Un solo accesso vale per entrambe: stesso progetto Supabase, stessa sessione. Senza sessione le app rimandano all'hub.
 
 ## Aggiungere il registro lezioni (una tantum)
