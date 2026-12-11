@@ -60,6 +60,10 @@
     .brand-mark svg { width:23px; height:23px; }
     .brand-name { font-size:15px; letter-spacing:.19em; font-weight:850; line-height:1.1; }
     .brand-sub { color:var(--muted); font-size:10px; letter-spacing:.14em; margin-top:4px; }
+    .back-app { display:inline-flex; align-items:center; gap:4px; flex:none; min-height:42px; padding:0 14px 0 10px; border-radius:14px; border:1px solid var(--line); background:rgba(17,24,39,.84); color:#c7d4e5; text-decoration:none; font-size:13px; font-weight:700; }
+    .back-app svg { width:16px; height:16px; }
+    .back-app:active { transform:scale(.97); }
+    @media (max-width:380px) { .brand-sub { display:none; } }
     .icon-btn { width:42px; height:42px; border-radius:14px; color:#b8c8dd; border:1px solid var(--line); background:rgba(17,24,39,.84); display:grid; place-items:center; }
     .icon-btn:active, .nav-btn:active, .primary:active, .fab:active { transform:scale(.97); }
     .icon-btn svg { width:18px; height:18px; }
@@ -283,12 +287,12 @@
   </div>
   <div class="app" id="mainApp" style="visibility:hidden">
     <header class="topbar">
-      <div class="brand">
+      <a class="back-app" href="./" aria-label="Torna alla scelta delle app"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg><span>App</span></a>
+      <div class="brand" style="min-width:0;margin-right:auto">
         <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9 12l3.4 3.3L20 6.5" stroke="#64f9e6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.5 6.5H20v4.5" stroke="#64f9e6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div><div class="brand-name">NEON</div><div class="brand-sub">MONEY, UNDER CONTROL</div></div>
       </div>
-      <div style="display:flex;gap:8px;flex:none"><a class="icon-btn" href="./" aria-label="Tutte le app" title="Tutte le app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg></a>
-      <button class="icon-btn" id="openSettings" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg></button></div>
+      <div style="display:flex;gap:8px;flex:none"><button class="icon-btn" id="openSettings" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></svg></button></div>
     </header>
 
     <div class="monthbar">
