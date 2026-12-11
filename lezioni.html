@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1152">
+<meta name="theme-color" content="#090d16">
 <meta name="description" content="Segna le lezioni universitarie: completa, incompleta o mancante.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="NEON">
@@ -11,77 +11,38 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Registro Lezioni</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <style>
 /* Layout: una colonna centrata. Home = griglia di blocchi materia con anteprima a cubetti;
    materia = barra di avanzamento, filtri e griglia di cubetti 4:3 come i riquadri dello schizzo. */
 :root {
-  --bg: #f3f5fb;
-  --surface: #ffffff;
-  --surface-2: #e8ecf8;
-  --line: #c9d0e6;
-  --fg: #10143a;
-  --muted: #566088;
-  --accent: #2b36d9;
-  --on-accent: #ffffff;
-  --ok: #14804a;
-  --ok-bg: #d9f2e4;
-  --warn: #9a6d00;
-  --warn-solid: #e3a900;
-  --warn-bg: #fbefc4;
-  --bad: #c43150;
-  --bad-bg: #fbe0e6;
-  --overlay: rgba(16, 20, 58, 0.45);
-  --font-head: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0f1152;
-    --surface: #161a6a;
-    --surface-2: #1f2480;
-    --line: rgba(255, 255, 255, 0.3);
-    --fg: #f2f4ff;
-    --muted: #aab0e6;
-    --accent: #9aa8ff;
-    --on-accent: #0f1152;
-    --ok: #4fe0a0;
-    --ok-bg: rgba(79, 224, 160, 0.16);
-    --warn: #ffd23f;
-    --warn-solid: #ffd23f;
-    --warn-bg: rgba(255, 210, 63, 0.16);
-    --bad: #ff7a92;
-    --bad-bg: rgba(255, 122, 146, 0.16);
-    --overlay: rgba(4, 5, 30, 0.6);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0f1152;
-  --surface: #161a6a;
-  --surface-2: #1f2480;
-  --line: rgba(255, 255, 255, 0.3);
-  --fg: #f2f4ff;
-  --muted: #aab0e6;
-  --accent: #9aa8ff;
-  --on-accent: #0f1152;
-  --ok: #4fe0a0;
-  --ok-bg: rgba(79, 224, 160, 0.16);
-  --warn: #ffd23f;
-  --warn-solid: #ffd23f;
-  --warn-bg: rgba(255, 210, 63, 0.16);
-  --bad: #ff7a92;
-  --bad-bg: rgba(255, 122, 146, 0.16);
-  --overlay: rgba(4, 5, 30, 0.6);
   color-scheme: dark;
+  --bg: #090d16;
+  --surface: #111827;
+  --surface-2: #172033;
+  --line: rgba(166, 190, 220, 0.16);
+  --fg: #f2f7ff;
+  --muted: #8492a9;
+  --accent: #50f3df;
+  --on-accent: #07151b;
+  --ok: #3ee6a0;
+  --ok-bg: rgba(62, 230, 160, 0.12);
+  --warn: #ffcf4a;
+  --warn-solid: #ffcf4a;
+  --warn-bg: rgba(255, 207, 74, 0.12);
+  --bad: #ff6f86;
+  --bad-bg: rgba(255, 111, 134, 0.12);
+  --overlay: rgba(3, 6, 12, 0.72);
+  --card: linear-gradient(155deg, #131d2e, #0d1420);
+  --font-head: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }
 body {
-  background: var(--bg);
+  background: radial-gradient(ellipse at 8% -5%, rgba(80, 243, 223, 0.10), transparent 38%), radial-gradient(ellipse at 100% 12%, rgba(154, 168, 255, 0.09), transparent 36%), var(--bg);
+  background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-body);
   font-size: 15px;
@@ -283,6 +244,63 @@ button.newblock:hover { border-color: var(--accent); color: var(--fg); }
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .who span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .who .btn { flex: none; }
+
+/* ---- Aspetto allineato a NEON spese: scuro, bordi sottili, accento ciano ---- */
+h1, h2, h3 { font-weight: 800; }
+.eyebrow { color: var(--accent); letter-spacing: 0.16em; font-weight: 700; }
+.head h1 { letter-spacing: -0.015em; }
+.pct { color: var(--accent); font-weight: 800; }
+
+.btn { border-width: 1px; border-radius: 13px; }
+.btn:hover { border-color: rgba(80, 243, 223, 0.5); }
+.btn.primary { border: 0; background: linear-gradient(110deg, #5cf2df, #67baff); color: var(--on-accent); font-weight: 800; box-shadow: 0 7px 20px rgba(80, 243, 223, 0.14); }
+.btn.primary:hover { filter: brightness(1.06); }
+.btn.danger { border-color: rgba(255, 111, 134, 0.45); }
+.btn.ghost { border-color: transparent; }
+
+.apps { border-width: 1px; border-radius: 14px; background: rgba(17, 24, 39, 0.84); color: #c7d4e5; }
+.apps:hover { border-color: rgba(80, 243, 223, 0.5); }
+.back { color: var(--muted); }
+.back:hover { color: var(--accent); }
+
+.subject, .exams, .panel { border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+.subject { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+.subject:hover { border-color: rgba(80, 243, 223, 0.55); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
+.panel { border-color: rgba(80, 243, 223, 0.22); box-shadow: 0 20px 70px rgba(0, 0, 0, 0.55); }
+.exams { border-radius: 20px; }
+.exam-row { border-top-color: var(--line); }
+
+.newblock, .add, .empty { border: 1px dashed rgba(166, 190, 220, 0.28); border-radius: 22px; }
+.add { border-radius: 18px; }
+button.newblock:hover { border-color: rgba(80, 243, 223, 0.6); color: var(--accent); }
+
+.input { background: #0b1220; border: 1px solid rgba(161, 184, 214, 0.17); border-radius: 13px; }
+.input:focus { border-color: rgba(80, 243, 223, 0.55); box-shadow: 0 0 0 3px rgba(80, 243, 223, 0.08); }
+.field label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; }
+.stepper { background: #0b1220; border: 1px solid rgba(161, 184, 214, 0.17); border-radius: 13px; }
+.stepper button:hover { background: var(--surface-2); }
+
+.title-input:hover { border-bottom-color: var(--line); }
+.title-input:focus { border-bottom-color: var(--accent); }
+
+.progress { height: 10px; background: var(--surface-2); }
+.chip { border-width: 1px; background: rgba(17, 24, 39, 0.6); color: #c7d4e5; }
+.chip:hover { border-color: rgba(80, 243, 223, 0.45); }
+.chip[aria-pressed="true"] { background: rgba(80, 243, 223, 0.14); border-color: rgba(80, 243, 223, 0.6); color: var(--accent); }
+
+.cube-main { border-width: 1px; border-radius: 16px; background: var(--card); }
+.cube.st-0 .cube-main, .cube.st-1 .cube-main, .cube.st-2 .cube-main { border-width: 1px; }
+.cube.st-0 .cube-main { background: linear-gradient(155deg, rgba(255, 111, 134, 0.16), rgba(255, 111, 134, 0.06)); border-color: rgba(255, 111, 134, 0.55); }
+.cube.st-1 .cube-main { background: linear-gradient(155deg, rgba(255, 207, 74, 0.16), rgba(255, 207, 74, 0.06)); border-color: rgba(255, 207, 74, 0.55); }
+.cube.st-2 .cube-main { background: linear-gradient(155deg, rgba(62, 230, 160, 0.16), rgba(62, 230, 160, 0.06)); border-color: rgba(62, 230, 160, 0.55); }
+.cube-name { font-weight: 700; }
+.cube-state { text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; font-weight: 800; }
+
+.seg button { border-width: 1px; border-radius: 13px; background: #0b1220; }
+.pill { border-width: 1px; }
+.toast { background: #111827; color: var(--fg); border: 1px solid rgba(80, 243, 223, 0.3); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.banner { border-width: 1px; }
+.skeleton { background: var(--surface-2); }
 </style>
 </head>
 <body>
