@@ -1,54 +1,157 @@
-# NEON — Spese e lezioni
+# NEON
 
-PWA in italiano con un hub e due app, con account personale e sincronizzazione cloud tramite Supabase.
+Due app personali in italiano, in un unico sito statico: **Spese personali** e **Registro lezioni**.
+Un solo account, sincronizzazione tra dispositivi, installabile come app sul telefono.
 
-## Struttura
-- `/` hub: accesso (login, registrazione, password dimenticata) e scelta dell'app.
-- `spese.html` NEON spese personali.
-- `lezioni.html` registro lezioni (materie e lezioni a cubetti: verde completa, gialla incompleta, rossa mancante).
-- Un solo accesso vale per entrambe: stesso progetto Supabase, stessa sessione. Senza sessione le app rimandano all'hub.
+Gira su **GitHub Pages** (frontend) e **Supabase** (account e database). Nessun server da gestire, nessuna fase di build.
 
-## Aggiungere il registro lezioni (una tantum)
-SQL Editor → New query → incolla `supabase-lezioni.sql` → Run. Crea `lezioni_materie` e `lezioni_lezioni` con RLS. Le impostazioni di Authentication non cambiano.
+---
+
+## Le app
+
+### Hub (`index.html`)
+Pagina iniziale con accesso (login, registrazione, password dimenticata, reinvio email di conferma) e scelta dell'app. Ogni tessera mostra un riepilogo dal vivo: le uscite del mese e le lezioni complete su quelle totali. Senza sessione, le due app rimandano qui.
+
+### Spese personali (`spese.html`)
+- **Panoramica:** uscite del mese, budget mensile con barra di avanzamento, rimanente, media al giorno, spese registrate.
+- **Movimenti:** elenco con ricerca e filtro per categoria, aggiunta e modifica rapida.
+- **Statistiche:** classifica delle categorie per il mese selezionato.
+- **Categorie** personalizzabili (emoji e nome), navigazione mese per mese.
+- **Backup:** esportazione JSON e CSV, importazione di CSV o backup JSON, migrazione dei dati locali al primo accesso.
+
+### Registro lezioni (`lezioni.html`)
+- **Materie** come blocchi nella home, con percentuale di completamento e anteprima a cubetti.
+- **Lezioni** a cubetti dentro ogni materia: si aggiungono in blocco (partono tutte come *mancanti*, nome `Lez 1`, `Lez 2`, ...) e si rinominano dalla matita.
+- **Stati:** un tocco sul cubetto passa da rosso (mancante) a giallo (incompleta) a verde (completa). Filtri per stato e barra di avanzamento.
+- **Esami:** più date per materia, con nota facoltativa. Mostra il conto alla rovescia del prossimo esame (giallo entro 21 giorni, rosso entro 7) e una stima del ritmo, per esempio "Restano 10 lezioni: circa 7 a settimana".
+- Aggiornamento in tempo reale tra i dispositivi.
+
+---
+
+## Struttura del repository
+
+| File | A cosa serve |
+|---|---|
+| `index.html` | Hub: accesso e scelta dell'app |
+| `spese.html` | App spese personali |
+| `lezioni.html` | App registro lezioni |
+| `config.js` | URL e chiave pubblica del progetto Supabase |
+| `supabase-schema.sql` | Tabelle delle spese (con RLS) |
+| `supabase-lezioni.sql` | Tabelle del registro lezioni (con RLS) |
+| `supabase-lezioni-esami.sql` | Colonna delle date esame, per chi ha già creato le tabelle del registro |
+| `sw.js` | Service worker: cache dell'interfaccia |
+| `manifest.webmanifest`, `icon*.png`, `icon.svg` | Installazione come app e icone |
+
+Tutti i file stanno nella radice, senza sottocartelle.
+
+---
 
 ## Architettura
-- Frontend statico pubblicabile su GitHub Pages.
-- Supabase Auth per account email/password.
-- PostgreSQL Supabase per movimenti, categorie e budget.
-- Row Level Security (RLS): ogni utente può leggere e modificare esclusivamente le proprie righe.
-- Realtime per aggiornare i dispositivi collegati.
-- localStorage come cache locale; esportazione JSON/CSV per backup.
 
-## Configurazione Supabase (versione corretta)
-1. Crea il progetto su https://supabase.com/dashboard.
-2. SQL Editor → New query → incolla `supabase-schema.sql` (spese) → Run (si può rieseguire senza danni).
-3. Project Settings → API: copia **Project URL** e **Publishable (anon) key** dentro `config.js` (tra gli apici di `url` e `anonKey`). Mai la `service_role`.
-4. **Authentication → URL Configuration** (passaggio che causa quasi tutti i problemi con le email):
-   - **Site URL** = l'indirizzo esatto del sito, es. `https://TUO-USERNAME.github.io/NOME-REPO/` (NON `localhost:3000`, il valore predefinito).
-   - **Redirect URLs** = aggiungi lo stesso indirizzo (anche con `/*` in fondo).
-5. **Authentication → Sign In / Providers → Email**: scegli una delle due strade:
-   - *Uso personale, il più semplice*: disattiva **Confirm email**. Crei l'account e entri subito, senza email.
-   - *Con conferma email*: configura un **SMTP personalizzato** (Authentication → Emails → SMTP Settings, es. Resend o Brevo, gratis). Il server email predefinito di Supabase è solo di prova: pochissime email all'ora e di solito solo agli indirizzi dei membri del progetto, quindi conferma e recupero password spesso non arrivano.
-6. Se un account è già bloccato: Authentication → Users → *Add user → Create new user* con **Auto Confirm User** spuntato, oppure elimina l'utente e ricrealo.
+- **Frontend statico**: HTML, CSS e JavaScript senza framework, pubblicato su GitHub Pages.
+- **Supabase Auth**: account con email e password. La sessione è condivisa tra hub e app perché stanno sullo stesso dominio e usano lo stesso progetto.
+- **PostgreSQL su Supabase**: movimenti, categorie e budget per le spese; materie e lezioni per il registro.
+- **Row Level Security**: ogni utente legge e modifica solo le proprie righe, su tutte le tabelle.
+- **Realtime** per aggiornare i dispositivi collegati.
+- **Service worker**: l'interfaccia si apre anche con connessione debole. I dati richiedono comunque internet.
 
-## Pubblicazione su GitHub Pages
-Carica i file nella root del repository (Settings → Pages → Deploy from a branch → `main` → `/(root)`). Aspetta 1–2 minuti dopo ogni commit.
-**Ad ogni modifica incrementa il numero in `sw.js`** (`neon-spese-cache-vN`) così i dispositivi scaricano la versione nuova. Su iPhone, se vedi ancora la versione vecchia: chiudi l'app dal selettore; se non basta, Impostazioni → Safari → Avanzate → Dati dei siti web → elimina il sito e riaggiungilo alla Home.
+### Tabelle
 
-## Password dimenticata e conferma email
-- Login sbagliato → compare il messaggio e il link **Password dimenticata?** (sempre visibile). Arriva un'email: il link riporta al sito, che chiede la nuova password.
-- Email di conferma non arrivata → **Reinvia email di conferma** (pausa di 60 secondi tra un invio e l'altro).
+| Tabella | Contenuto |
+|---|---|
+| `transactions` | Spese: importo, categoria, data, nota |
+| `categories` | Categorie con emoji e colore |
+| `settings` | Budget mensile |
+| `lezioni_materie` | Materie, con le date degli esami in una colonna `exams` (JSON) |
+| `lezioni_lezioni` | Lezioni: nome, stato (0 mancante, 1 incompleta, 2 completa), posizione |
+
+---
+
+## Prima configurazione
+
+### 1. Progetto Supabase
+Crea un progetto su https://supabase.com/dashboard.
+
+### 2. Tabelle
+In **SQL Editor → New query** esegui, uno alla volta:
+1. `supabase-schema.sql` per le spese.
+2. `supabase-lezioni.sql` per il registro lezioni.
+
+Si possono rieseguire senza danni. Supabase può avvisare che lo script contiene operazioni `drop`: riguardano solo le regole di sicurezza delle tabelle del progetto, non cancellano dati, quindi puoi confermare.
+
+Se avevi già creato le tabelle del registro prima dell'aggiunta degli esami, esegui anche `supabase-lezioni-esami.sql`. Aggiunge solo una colonna.
+
+### 3. Chiavi
+**Project Settings → API**: copia **Project URL** e **Publishable (anon) key** in `config.js`, tra gli apici di `url` e `anonKey`. Non usare mai la chiave `service_role`.
+
+### 4. Indirizzi per le email (il passaggio che causa più problemi)
+**Authentication → URL Configuration**:
+- **Site URL**: l'indirizzo esatto del sito, per esempio `https://TUO-USERNAME.github.io/NOME-REPO/`. Non lasciare `localhost:3000`.
+- **Redirect URLs**: aggiungi lo stesso indirizzo, anche con `/*` in fondo.
+
+### 5. Conferma email
+**Authentication → Sign In / Providers → Email**, scegli una strada:
+- **Uso personale, la più semplice:** disattiva *Confirm email*. Crei l'account e entri subito.
+- **Con conferma email:** configura un **SMTP personalizzato** (Authentication → Emails → SMTP Settings, per esempio Resend o Brevo, gratuiti). Il server email predefinito di Supabase è solo di prova: invia pochissime email all'ora e di solito solo ai membri del progetto, quindi conferma e recupero password spesso non arrivano.
+
+### 6. Pubblicazione
+Carica tutti i file nella radice del repository. In **Settings → Pages** scegli *Deploy from a branch*, ramo `main`, cartella `/(root)`. Dopo ogni commit servono 1–2 minuti.
+
+---
+
+## Aggiornare il sito
+
+1. Modifica o sostituisci i file nel repository.
+2. **Incrementa la versione in `sw.js`** (`neon-spese-cache-vN`, oggi `v6`). Senza questo passaggio i dispositivi possono continuare a mostrare la versione vecchia dalla cache.
+3. Aspetta che GitHub Pages si aggiorni.
+
+Se su iPhone vedi ancora la versione vecchia: chiudi l'app dal selettore delle app. Se non basta, Impostazioni → Safari → Avanzate → Dati dei siti web, elimina il sito e riaggiungilo alla Home.
+
+---
+
+## Uso quotidiano
+
+### Installare come app
+Apri il sito con Safari, poi Condividi → **Aggiungi alla schermata Home**. L'app si apre sull'hub.
+
+### Password dimenticata e conferma email
+- Dopo un login sbagliato resta sempre visibile **Password dimenticata?**: arriva un'email e il link riporta al sito, che chiede la nuova password.
+- Email di conferma non arrivata: **Reinvia email di conferma** (pausa di 60 secondi tra un invio e l'altro).
 - Un link scaduto mostra un avviso e permette di richiederne uno nuovo.
 
-## Migrazione dei dati locali
-Se questo dispositivo contiene già spese nella vecchia versione locale, dopo il login NEON rileva il database cloud vuoto e chiede se vuoi copiarvi i dati. Prima di migrare, esporta comunque un backup JSON da Impostazioni.
+### Migrare le spese salvate solo sul dispositivo
+Se il dispositivo contiene spese della vecchia versione locale, dopo il login NEON vede il database cloud vuoto e chiede se copiarle. Prima esporta comunque un backup JSON da Impostazioni.
 
-## Installazione su iPhone
-Apri il sito con Safari → Condividi → Aggiungi alla schermata Home.
+---
+
+## Problemi comuni
+
+| Sintomo | Causa probabile e rimedio |
+|---|---|
+| L'email di conferma o di recupero non arriva | Server email di prova di Supabase: configura un SMTP personalizzato o disattiva *Confirm email* |
+| Il link nell'email apre `localhost` o una pagina d'errore | *Site URL* e *Redirect URLs* non corretti (passaggio 4) |
+| Il registro dice che le tabelle non esistono | Esegui `supabase-lezioni.sql` |
+| Gli esami non si salvano e compare un avviso | Esegui `supabase-lezioni-esami.sql` |
+| Dopo un aggiornamento vedo la pagina vecchia | Incrementa la versione in `sw.js`, poi svuota la cache come indicato sopra |
+| Un account è bloccato | Authentication → Users → *Add user → Create new user* con **Auto Confirm User** spuntato, oppure elimina l'utente e ricrealo |
+| Le app mi rimandano all'hub | Non c'è una sessione valida: accedi di nuovo dall'hub |
+
+---
 
 ## Sicurezza e limiti
-- La Publishable/anon key è destinata al frontend: la sicurezza dipende da RLS, qui attiva su tutte le tabelle.
-- Non pubblicare estratti conto, backup o dati finanziari nel repository GitHub.
-- Non usare mai la service_role key nel browser.
+
+- La chiave *Publishable/anon* è pensata per stare nel frontend: la protezione dei dati dipende dalle regole RLS, attive su tutte le tabelle.
+- Non usare mai la `service_role` key nel browser e non pubblicarla nel repository.
+- Non caricare nel repository estratti conto, backup o altri dati personali.
 - NEON non legge notifiche bancarie e non conserva credenziali bancarie.
-- La sincronizzazione cloud richiede connessione internet; il service worker conserva l'interfaccia, ma le modifiche offline non sono ancora accodate per un successivo invio.
+- Il sito su GitHub Pages è raggiungibile da chiunque abbia il link, ma senza account non si vede alcun dato.
+- La sincronizzazione richiede internet. Le modifiche fatte offline non vengono accodate per un invio successivo.
+- Se due dispositivi modificano la stessa cosa nello stesso momento, vale l'ultima modifica salvata.
+
+---
+
+## Idee future
+
+- Registro lezioni: voto e crediti per ogni esame con media ponderata, materie archiviate quando superate, ripasso per lezione, vista calendario degli esami.
+- Esame più vicino mostrato anche nella tessera dell'hub.
+- Coda delle modifiche offline.
